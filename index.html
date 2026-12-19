@@ -48,6 +48,11 @@
 #intro{opacity:1;transition:opacity .45s ease;z-index:3}
 #intro.leaving{opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){#intro{transition:none}}
+#sound{position:fixed;bottom:14px;left:14px;z-index:2;padding:6px 9px;font-size:11px;background:#111d;color:#eee;border:1px solid #777}
+#sound[hidden]{display:none}
+#audio-credit{display:none;font:400 10px/1.5 "Azeret Mono",monospace;margin-top:10px}
+#scene[data-stage="5"] #audio-credit{display:block}
+#audio-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style>
 </head>
 <body data-phase="intro">
@@ -57,10 +62,12 @@
 <header id="gallery-heading"><h2>In photos: Nigeria’s civil war</h2></header>
 <div id="image-window"><img id="photo" src="./image.webp" alt="Black-and-white archival photograph of a road and figures in a conflict-affected landscape."><span id="watermark">Ron Burton / Mirrorpix / Getty Images</span></div>
 <div id="gallery-meta"><a href="https://www.cnn.com/2020/01/15/africa/gallery/biafra-nigeria-civil-war" target="_blank" rel="noopener noreferrer">CNN photo gallery</a> · January 15, 2020<small id="photo-date">Photograph: June 11, 1968</small></div>
-<figcaption id="gallery-caption">Biafran soldiers seen here advancing towards the Nigerian army during the Biafran conflict, 11th June 1968. (Photo by Ron Burton/Mirrorpix/Getty Images)</figcaption>
+<figcaption id="gallery-caption">Biafran soldiers seen here advancing towards the Nigerian army during the Biafran conflict, 11th June 1968. (Photo by Ron Burton/Mirrorpix/Getty Images)<small id="audio-credit">Audio: Alan Hart, ITN News, June 1968 · <a href="https://www.youtube.com/watch?v=8SRaOCV6SNA" target="_blank" rel="noopener noreferrer">archival recording via Adeyinka Makinde</a></small></figcaption>
 </figure>
 </div>
 <video id="video" autoplay muted playsinline></video>
+<audio id="archive" src="./archive.mp3" preload="auto"></audio>
+<button id="sound" hidden aria-label="Play archival audio" title="Play archival audio">Sound on</button>
 <section id="intro">
 <h1>STARE</h1>
 <div id="feedback" role="status"></div>
@@ -80,7 +87,25 @@
 </aside>
 <script type="module">
 const $=id=>document.getElementById(id);
-const photo=$('photo'),video=$('video');
+const photo=$('photo'),video=$('video'),archive=$('archive'),sound=$('sound');
+function updateSound(){
+ const playing=!archive.paused&&!archive.ended;
+ sound.textContent=playing?'Sound off':'Sound on';
+ sound.setAttribute('aria-label',playing?'Pause archival audio':'Play archival audio');
+ sound.title=sound.getAttribute('aria-label');
+}
+async function playArchive(){
+ try{await archive.play();}catch(e){/* User can enable sound if autoplay is blocked. */}
+ updateSound();
+}
+sound.addEventListener('click',()=>{
+ if(archive.paused||archive.ended){if(archive.ended)archive.currentTime=0;playArchive();}
+ else{archive.pause();updateSound();}
+});
+archive.addEventListener('play',updateSound);
+archive.addEventListener('pause',updateSound);
+archive.addEventListener('ended',updateSound);
+
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
 const MODEL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const LEFT=[362,385,387,263,373,380], RIGHT=[33,160,158,133,153,144];
@@ -189,6 +214,7 @@ function tick(now){
 function enter(manual){
  active=true;manualMode=manual;blinkCount=0;exposureTime=0;lastFrame=null;lastSeen=null;lastVideoTime=-1;frameTimes=[];resetCalibration();updateMediation(true);
  $('intro').hidden=true;$('bar').hidden=!manualTest;document.body.dataset.phase='active';
+ sound.hidden=false;playArchive();
  applyExposure();tracking(!manual,manual?'':'Calibrating — look naturally');
  frameId=requestAnimationFrame(tick);
 }
@@ -224,7 +250,7 @@ async function reveal(manual,id){
  enter(manual);
 }
 function stop(message=''){
- runId++;autoStartPending=false;active=false;if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;
+ runId++;autoStartPending=false;active=false;archive.pause();archive.currentTime=0;sound.hidden=true;updateSound();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;
  if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
  $('intro').classList.remove('leaving');$('intro').hidden=false;$('bar').hidden=true;$('diagnostics').hidden=true;document.body.dataset.phase='intro';tracking(false);
  $('feedback').textContent=message;exposureTime=0;applyExposure();updateMediation(true);
